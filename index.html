@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>Movie Streaming Demo</title>
+<style>
+:root{
+  --bg:#fff; --surface:#fff; --chip:#f2f2f2; --chip-hover:#e5e5e5; --text:#0f0f0f; --muted:#606060;
+  --line:#e5e5e5; --search-line:#ccc; --search-bg:#fff; --btn:#0f0f0f; --btn-text:#fff; --red:#ff0033;
+  --thumb-ink:#fff;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0f0f0f;--surface:#0f0f0f;--chip:#272727;--chip-hover:#3d3d3d;--text:#f1f1f1;--muted:#aaa;--line:#272727;--search-line:#303030;--search-bg:#121212;--btn:#f1f1f1;--btn-text:#0f0f0f}
+}
+*{box-sizing:border-box}
+html{scrollbar-color:#888 transparent}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Roboto,"Noto Sans Bengali",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:36px}
+:focus-visible{outline:2px solid #3ea6ff;outline-offset:2px}
+
+/* ---------- top bar ---------- */
+.topbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:16px;padding:8px 16px;background:var(--bg)}
+.brand{display:flex;align-items:center;gap:7px;font-size:19px;font-weight:700;letter-spacing:-.5px;white-space:nowrap;padding:6px 2px}
+.brand .play-badge{width:30px;height:21px;border-radius:5px;background:var(--red);display:grid;place-items:center;flex:none}
+.brand .play-badge svg{width:11px;height:11px;fill:#fff;margin-left:2px}
+.brand sup{font-size:10px;font-weight:400;color:var(--muted);letter-spacing:0;margin-left:1px}
+.searchwrap{flex:1;display:flex;justify-content:center;min-width:0}
+.searchbox{display:flex;width:min(640px,100%);min-width:0}
+.searchbox input{flex:1;min-width:0;height:40px;padding:0 16px;background:var(--search-bg);border:1px solid var(--search-line);border-right:0;border-radius:20px 0 0 20px;font-size:16px;outline:none}
+.searchbox input:focus{border-color:#1c62b9}
+.searchbox input::placeholder{color:var(--muted)}
+.search-btn{width:64px;height:40px;flex:none;background:var(--chip);border:1px solid var(--search-line);border-radius:0 20px 20px 0;display:grid;place-items:center}
+.search-btn:hover{background:var(--chip-hover)}
+.search-btn svg{width:20px;height:20px;fill:var(--text)}
+.avatar{width:36px;height:36px;border-radius:50%;background:#7b1fa2;color:#fff;display:grid;place-items:center;font-weight:600;flex:none}
+
+/* ---------- layout ---------- */
+.shell{display:flex;align-items:flex-start}
+.sidebar{position:sticky;top:56px;width:216px;flex:none;padding:12px;height:calc(100dvh - 56px);overflow-y:auto}
+.nav-item{display:flex;align-items:center;gap:22px;width:100%;padding:0 12px;height:40px;border-radius:10px;font-size:14px;text-align:left}
+.nav-item svg{width:22px;height:22px;fill:var(--text);flex:none}
+.nav-item:hover{background:var(--chip)}
+.nav-item.active{background:var(--chip);font-weight:600}
+.side-note{border-top:1px solid var(--line);margin-top:12px;padding:14px 12px 4px;font-size:12.5px;line-height:1.6;color:var(--muted)}
+main{flex:1;min-width:0;padding:0 24px 64px}
+
+/* ---------- chips ---------- */
+.chips{position:sticky;top:56px;z-index:40;display:flex;gap:12px;padding:12px 0;background:var(--bg);overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;height:32px;padding:0 12px;border-radius:8px;background:var(--chip);font-size:14px;font-weight:500}
+.chip:hover{background:var(--chip-hover)}
+.chip.active{background:var(--btn);color:var(--btn-text)}
+
+/* ---------- grid ---------- */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:40px 16px;padding-top:8px}
+.card{text-align:left;padding:0;width:100%}
+.thumb{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;display:flex;align-items:flex-end;padding:16px;color:var(--thumb-ink)}
+.thumb .big{font-size:clamp(24px,2.4vw,32px);font-weight:800;line-height:1.05;letter-spacing:-.5px;max-width:85%;text-shadow:0 2px 14px rgba(0,0,0,.45)}
+.thumb .ring{position:absolute;border:2px solid rgba(255,255,255,.35);border-radius:50%}
+.thumb .dur{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.8);color:#fff;font-size:12px;font-weight:500;padding:2px 5px;border-radius:5px}
+.thumb .hover-play{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.35);opacity:0;transition:opacity .15s}
+.card:hover .hover-play,.card:focus-visible .hover-play{opacity:1}
+.hover-play span{width:56px;height:56px;border-radius:50%;background:rgba(0,0,0,.75);display:grid;place-items:center}
+.hover-play svg{width:24px;height:24px;fill:#fff;margin-left:3px}
+.meta{display:flex;gap:12px;padding-top:12px}
+.chan{width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px}
+.meta h3{margin:0;font-size:16px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.meta p{margin:3px 0 0;font-size:14px;color:var(--muted);line-height:1.45}
+.empty{padding:72px 16px;text-align:center;color:var(--muted)}
+.empty h2{color:var(--text);font-size:20px;margin:0 0 8px}
+
+/* ---------- watch view ---------- */
+.watch{display:none;grid-template-columns:minmax(0,1fr) 380px;gap:24px;padding-top:20px;max-width:1750px;margin:0 auto}
+.watch.open{display:grid}
+.player-box{aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}
+.player-box video{width:100%;height:100%;display:block}
+.watch h1{font-size:20px;line-height:1.35;margin:16px 0 10px}
+.watch-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between}
+.watch-chan{display:flex;align-items:center;gap:12px}
+.watch-chan .name{font-weight:600;font-size:16px}
+.watch-chan .subs{font-size:12px;color:var(--muted)}
+.pill-btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:18px;background:var(--chip);font-size:14px;font-weight:500}
+.pill-btn:hover{background:var(--chip-hover)}
+.pill-btn svg{width:19px;height:19px;fill:var(--text)}
+.pill-btn.on{background:var(--btn);color:var(--btn-text)}
+.pill-btn.on svg{fill:var(--btn-text)}
+.desc{background:var(--chip);border-radius:12px;padding:14px;margin-top:16px;font-size:14px;line-height:1.65}
+.desc b{font-weight:600}
+.upnext h2{font-size:16px;margin:2px 0 14px}
+.next-item{display:flex;gap:8px;width:100%;text-align:left;padding:0;margin-bottom:12px;align-items:flex-start}
+.next-thumb{position:relative;width:168px;flex:none;aspect-ratio:16/9;border-radius:8px;overflow:hidden;display:flex;align-items:flex-end;padding:9px;color:#fff}
+.next-thumb .big{font-size:15px;font-weight:800;line-height:1.1;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.next-thumb .dur{position:absolute;right:5px;bottom:5px;background:rgba(0,0,0,.8);font-size:11px;padding:1px 4px;border-radius:4px}
+.next-item h3{margin:0;font-size:14px;font-weight:600;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.next-item p{margin:3px 0 0;font-size:12.5px;color:var(--muted);line-height:1.45}
+.back-btn{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:500;padding:6px 10px 6px 4px;border-radius:18px}
+.back-btn:hover{background:var(--chip)}
+.back-btn svg{width:20px;height:20px;fill:var(--text)}
+
+/* ---------- audio switch ---------- */
+.audio-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:12px}
+.audio-bar .audio-label{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
+.audio-bar .audio-label svg{width:20px;height:20px;fill:var(--text)}
+.audio-opts{display:flex;flex-wrap:wrap;gap:8px}
+.audio-opt{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:18px;background:var(--chip);font-size:14px;font-weight:500}
+.audio-opt:hover{background:var(--chip-hover)}
+.audio-opt.active{background:var(--btn);color:var(--btn-text);font-weight:600}
+.audio-opt .tick{display:none;font-size:13px}
+.audio-opt.active .tick{display:inline}
+.audio-status{flex-basis:100%;font-size:12.5px;color:var(--muted);margin:0}
+.audio-badge{font-size:12px;color:var(--muted)}
+
+/* ---------- deploy / api panel ---------- */
+.panel{margin-top:48px;border:1px solid var(--line);border-radius:14px;padding:22px;max-width:980px}
+.panel h2{margin:0 0 6px;font-size:19px}
+.panel p{margin:0 0 14px;color:var(--muted);font-size:14.5px;line-height:1.7}
+.panel ol{margin:0 0 16px;padding-left:22px;font-size:14.5px;line-height:1.9}
+.panel code{background:var(--chip);padding:1px 6px;border-radius:5px;font-size:13px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.panel pre{background:#0d1117;color:#e6edf3;border-radius:10px;padding:16px;overflow-x:auto;font-size:13px;line-height:1.65;margin:0;font-family:ui-monospace,Menlo,Consolas,monospace}
+.api-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.api-row input{flex:1;min-width:220px;height:40px;padding:0 14px;border:1px solid var(--search-line);border-radius:20px;background:var(--search-bg);font-size:14px;outline:none}
+.api-row button{height:40px;padding:0 18px;border-radius:20px;background:var(--btn);color:var(--btn-text);font-weight:600;font-size:14px}
+.api-status{font-size:13.5px;color:var(--muted);margin:-6px 0 14px;min-height:20px}
+.panel a{color:#3ea6ff}
+.dot{width:9px;height:9px;border-radius:50%;background:#9e9e9e;flex:none;display:inline-block}
+.dot.on{background:#2e9e4f}
+.dot.off{background:var(--red)}
+.source-bar{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);padding:0 0 6px}
+.provider{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.provider-head{display:flex;align-items:center;gap:9px;font-weight:600;font-size:14.5px;margin-bottom:4px;flex-wrap:wrap}
+.provider-head .tag{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:9px;background:var(--chip);color:var(--muted)}
+.provider-head .prov-status{font-size:12.5px;color:var(--muted);margin-left:auto;font-weight:500}
+.provider p{margin:0 0 10px;font-size:13.5px}
+.provider .api-row{margin-bottom:0}
+.thumb.poster,.next-thumb.poster{background-size:cover;background-position:center}
+.thumb.poster .big,.thumb.poster .ring,.next-thumb.poster .big{display:none}
+
+@media (max-width:1100px){.watch{grid-template-columns:minmax(0,1fr) 320px}}
+@media (max-width:900px){
+  .sidebar{display:none}
+  main{padding:0 16px 56px}
+  .watch{grid-template-columns:minmax(0,1fr)}
+  .brand span{display:none}
+  .search-btn{width:48px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:32px 14px}
+}
+@media (max-width:520px){
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .thumb{border-radius:0;margin:0 -16px}
+  .topbar{gap:10px;padding:8px 12px}
+  .next-thumb{width:140px}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <button class="brand" id="brandBtn" aria-label="হোমে ফিরে যাও">
+    <span class="play-badge"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
+    <span>MovieTube<sup>ডেমো</sup></span>
+  </button>
+  <div class="searchwrap">
+    <form class="searchbox" id="searchForm" role="search">
+      <input id="searchInput" type="search" placeholder="মুভি খুঁজুন" aria-label="মুভি খুঁজুন" autocomplete="off">
+      <button class="search-btn" type="submit" aria-label="খুঁজুন">
+        <svg viewBox="0 0 24 24"><path d="M21.35 20.65l-4.23-4.23a8.96 8.96 0 1 0-1.42 1.42l4.23 4.23a1 1 0 0 0 1.42-1.42zM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14z"/></svg>
+      </button>
+    </form>
+  </div>
+  <div class="avatar" aria-hidden="true">M</div>
+</header>
+
+<div class="shell">
+  <nav class="sidebar" aria-label="প্রধান নেভিগেশন" id="sidebar"></nav>
+
+  <main>
+    <section id="homeView">
+      <div class="chips" id="chips" role="tablist" aria-label="ক্যাটাগরি"></div>
+      <div class="source-bar"><span class="dot on" id="sourceDot"></span><span id="sourceText">উৎস: ডেমো ক্যাটালগ</span></div>
+      <div class="grid" id="grid"></div>
+      <div class="empty" id="empty" hidden>
+        <h2>কিছু পাওয়া যায়নি</h2>
+        <p>অন্য নাম দিয়ে খুঁজে দেখুন, অথবা ক্যাটাগরি বদলে নিন।</p>
+      </div>
+
+      <section class="panel" aria-labelledby="deployTitle">
+        <h2 id="deployTitle">দুই ব্যাকএন্ড, অটোমেটিক ফলব্যাক</h2>
+        <p>একটা API বন্ধ হলে যেন আরেকটা চলে, সেজন্য এখন দুই স্তরের ব্যাকএন্ড আছে। এই পেজটা (Netlify-তে চলবে) প্রথমে প্রাইমারিকে ডাকবে; সাড়া না পেলে — বন্ধ, টাইমআউট বা এরর যাই হোক — অটোমেটিক ব্যাকআপে চলে যাবে। দুটোই বন্ধ থাকলে ডেমো ক্যাটালগ দেখাবে, সাইট কখনো ফাঁকা থাকবে না। ওপরে গ্রিডের ওপরের লাইনে দেখা যাবে এখন কোন উৎস থেকে চলছে।</p>
+
+        <div class="provider">
+          <div class="provider-head"><span class="dot" id="dotPrimary"></span>প্রাইমারি — moviebox-internal-api (Render)<span class="tag">প্রথম পছন্দ</span><span class="prov-status" id="statusPrimary">ঠিকানা বসানো আছে</span></div>
+          <p>তোমার Render-এ ডিপ্লয় করা ব্যাকএন্ডের ঠিকানা বসানোই আছে, পেজ খুললেই নিজে নিজে সংযোগ পরীক্ষা হবে। পেজটা হোমের জন্য <code>GET /home?page=1</code>, সার্চের জন্য <code>GET /search?q=...</code> আর প্লে করার সময় <code>GET /stream/{subjectId}</code> ডাকে।</p>
+          <div class="api-row">
+            <input id="apiInput" type="url" value="https://moviebox-internal-api-7anr.onrender.com" placeholder="প্রাইমারির ঠিকানা, যেমন https://my-api.onrender.com" aria-label="প্রাইমারি ব্যাকএন্ডের ঠিকানা">
+          </div>
+        </div>
+
+        <div class="provider">
+          <div class="provider-head"><span class="dot" id="dotSpring"></span>ব্যাকআপ — movie-streaming-api (Spring Boot)<span class="tag">ফলব্যাক</span><span class="prov-status" id="statusSpring">সেট করা নেই</span></div>
+          <p><a href="https://github.com/hoaug-tran/movie-streaming-api" target="_blank" rel="noopener">hoaug-tran/movie-streaming-api</a> — Java 21 + Spring Boot + MySQL ব্যাকএন্ড, নিজের ক্যাটালগের মুভি আর এপিসোড দেয়। পেজটা <code>GET /api/v1/movies</code> দিয়ে লিস্ট আনে, আর প্লে করার সময় <code>GET /api/v1/movies/{id}/episodes</code> থেকে <code>videoUrl</code> নেয়। Netlify-তে Java চলবে না, তাই এটা আলাদা সার্ভারে (Render / Railway / VPS) চালাতে হবে।</p>
+          <div class="api-row">
+            <input id="springInput" type="url" placeholder="ব্যাকআপের ঠিকানা, যেমন https://my-spring-api.onrender.com" aria-label="ব্যাকআপ ব্যাকএন্ডের ঠিকানা">
+          </div>
+        </div>
+
+        <div class="provider">
+          <div class="provider-head"><span class="dot on"></span>ডেমো ক্যাটালগ<span class="tag">শেষ ভরসা</span><span class="prov-status">সবসময় চালু</span></div>
+          <p>দুই ব্যাকএন্ডই বন্ধ থাকলে পেজের ভেতরের ওপেন মুভির ক্যাটালগ চলবে।</p>
+        </div>
+
+        <div class="api-row">
+          <button id="apiBtn" type="button">ফলব্যাকসহ সংযোগ পরীক্ষা</button>
+        </div>
+        <p class="api-status" id="apiStatus">প্রাইমারি ব্যাকএন্ডের ঠিকানা বসানো আছে: https://moviebox-internal-api-7anr.onrender.com — সংযোগ পরীক্ষা হচ্ছে…</p>
+        <ol>
+          <li>এই ফাইলটা Netlify-তে ড্র্যাগ-অ্যান্ড-ড্রপ করে ডিপ্লয় করো।</li>
+          <li>প্রাইমারি: <code>moviebox-internal-api</code> Render-এ ডিপ্লয় করাই আছে, ঠিকানাটা ওপরে বসানো আছে।</li>
+          <li>ব্যাকআপ: <code>movie-streaming-api</code> ক্লোন করে MySQLসহ চালাও, অ্যাডমিন দিয়ে নিজের মুভি/এপিসোড যোগ করো।</li>
+          <li>ব্রাউজার থেকে কল আটকে গেলে Render-এর Environment-এ <code>CORS_ORIGINS</code>-এ তোমার Netlify সাইটের ঠিকানা বসিয়ে আবার ডিপ্লয় করো।</li>
+        </ol>
+        <pre># ১) প্রাইমারি: moviebox-internal-api (Render-এ ডিপ্লয় করা)
+# https://moviebox-internal-api-7anr.onrender.com
+# এই পেজ ব্যবহার করে: GET /home?page=1
+#                      GET /search?q=Avatar&amp;page=1
+#                      GET /stream/{subjectId}?season=0&amp;episode=0
+# ব্রাউজার থেকে আটকে গেলে Render Environment-এ বসাও:
+CORS_ORIGINS=https://tomar-site.netlify.app
+
+# ২) ব্যাকআপ: Spring Boot movie-streaming-api
+git clone https://github.com/hoaug-tran/movie-streaming-api
+# MySQL চালু করে application-local.properties সেট করো, তারপর:
+mvn spring-boot:run
+# এই পেজ ব্যবহার করে: GET /api/v1/movies
+#                      GET /api/v1/movies/{id}/episodes</pre>
+      </section>
+    </section>
+
+    <section class="watch" id="watchView" aria-label="ভিডিও দেখুন">
+      <div>
+        <button class="back-btn" id="backBtn">
+          <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+          ফিরে যাও
+        </button>
+        <div class="player-box"><video id="player" controls playsinline preload="metadata"></video></div>
+        <div class="audio-bar" aria-label="অডিও ভাষা বেছে নিন">
+          <span class="audio-label"><svg viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>অডিও ভাষা</span>
+          <div class="audio-opts" id="audioOpts" role="radiogroup" aria-label="অডিও ট্র্যাক"></div>
+          <p class="audio-status" id="audioStatus"></p>
+        </div>
+        <h1 id="watchTitle"></h1>
+        <div class="watch-row">
+          <div class="watch-chan">
+            <div class="chan" id="watchChanAvatar"></div>
+            <div>
+              <div class="name" id="watchChan"></div>
+              <div class="subs" id="watchSubs"></div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="pill-btn" id="likeBtn">
+              <svg viewBox="0 0 24 24"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>
+              <span id="likeCount"></span>
+            </button>
+            <button class="pill-btn" id="saveBtn">
+              <svg viewBox="0 0 24 24"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>
+              <span id="saveLabel">সেভ করো</span>
+            </button>
+          </div>
+        </div>
+        <div class="desc" id="watchDesc"></div>
+      </div>
+      <aside class="upnext">
+        <h2>পরের ভিডিও</h2>
+        <div id="upNext"></div>
+      </aside>
+    </section>
+  </main>
+</div>
+
+<script>
+var SAMPLE = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/";
+var MOVIES = [
+  {id:"bbb", title:"Big Buck Bunny", bn:"বিগ বাক বানি — ওপেন মুভি", cat:"অ্যানিমেশন", year:2008, dur:"9:56", views:"১.২ কোটি বার দেখা হয়েছে", age:"১৬ বছর আগে", chan:"Blender Studio", subs:"৩৪ লাখ সাবস্ক্রাইবার", likes:"৪.৮ লাখ", color:"#2e7d32", color2:"#81c784", src:SAMPLE+"BigBuckBunny.mp4", desc:"Blender Foundation-এর তৈরি ওপেন মুভি। একটা বিশাল খরগোশের প্রতিশোধের গল্প — ডেমো ক্যাটালগে প্লেয়ার পরীক্ষার জন্য রাখা হয়েছে।"},
+  {id:"sintel", title:"Sintel", bn:"সিন্টেল — ওপেন মুভি", cat:"অ্যাকশন", year:2010, dur:"14:48", views:"৮৭ লাখ বার দেখা হয়েছে", age:"১৪ বছর আগে", chan:"Blender Studio", subs:"৩৪ লাখ সাবস্ক্রাইবার", likes:"৩.১ লাখ", color:"#37474f", color2:"#90a4ae", src:SAMPLE+"Sintel.mp4", desc:"হারিয়ে যাওয়া ড্রাগন বন্ধুকে খুঁজতে বেরোনো এক মেয়ের যাত্রা। Blender-এর ওপেন মুভি, ডেমো প্লেব্যাকের জন্য।"},
+  {id:"tos", title:"Tears of Steel", bn:"টিয়ার্স অব স্টিল — সাই-ফাই ওপেন মুভি", cat:"সাই-ফাই", year:2012, dur:"12:14", views:"৬৪ লাখ বার দেখা হয়েছে", age:"১২ বছর আগে", chan:"Blender Studio", subs:"৩৪ লাখ সাবস্ক্রাইবার", likes:"২.২ লাখ", color:"#4a148c", color2:"#9575cd", src:SAMPLE+"TearsOfSteel.mp4", desc:"আমস্টারডামে রোবটদের আক্রমণ ঠেকাতে বিজ্ঞানীদের দল অতীত বদলাতে চায়। লাইভ-অ্যাকশন ও VFX মেশানো ওপেন মুভি।"},
+  {id:"ed", title:"Elephants Dream", bn:"এলিফ্যান্টস ড্রিম — প্রথম ওপেন মুভি", cat:"সাই-ফাই", year:2006, dur:"10:53", views:"৪১ লাখ বার দেখা হয়েছে", age:"১৮ বছর আগে", chan:"Orange Studio", subs:"৯ লাখ সাবস্ক্রাইবার", likes:"১.৪ লাখ", color:"#bf360c", color2:"#ff8a65", src:SAMPLE+"ElephantsDream.mp4", desc:"ইতিহাসের প্রথম ওপেন মুভি। একটা অদ্ভুত যন্ত্রের ভেতরে দুজনের ঘোরাঘুরি।"},
+  {id:"subaru", title:"Subaru Outback Commercial", bn:"সুবারু আউটব্যাক — বিজ্ঞাপন ক্লিপ", cat:"ক্লিপ", year:2015, dur:"0:30", views:"১২ লাখ বার দেখা হয়েছে", age:"৯ বছর আগে", chan:"Demo Clips", subs:"৫ লাখ সাবস্ক্রাইবার", likes:"৩৮ হাজার", color:"#1565c0", color2:"#64b5f6", src:SAMPLE+"SubaruOutbackOnStreetAndDirt.mp4", desc:"ছোট ডেমো ক্লিপ — প্লেয়ারের লোডিং আর কন্ট্রোল পরীক্ষার জন্য।"},
+  {id:"blazes", title:"For Bigger Blazes", bn:"ফর বিগার ব্লেজেস — ডেমো ক্লিপ", cat:"ক্লিপ", year:2014, dur:"0:15", views:"৯৮ লাখ বার দেখা হয়েছে", age:"১০ বছর আগে", chan:"Demo Clips", subs:"৫ লাখ সাবস্ক্রাইবার", likes:"২.৬ লাখ", color:"#c62828", color2:"#ef9a9a", src:SAMPLE+"ForBiggerBlazes.mp4", desc:"Google-এর Chromecast ডেমো ক্লিপ সিরিজের একটি।"},
+  {id:"escapes", title:"For Bigger Escapes", bn:"ফর বিগার এস্কেপস — ডেমো ক্লিপ", cat:"ক্লিপ", year:2014, dur:"0:15", views:"৭৬ লাখ বার দেখা হয়েছে", age:"১০ বছর আগে", chan:"Demo Clips", subs:"৫ লাখ সাবস্ক্রাইবার", likes:"১.৯ লাখ", color:"#00695c", color2:"#4db6ac", src:SAMPLE+"ForBiggerEscapes.mp4", desc:"Google-এর Chromecast ডেমো ক্লিপ সিরিজের একটি।"},
+  {id:"fun", title:"For Bigger Fun", bn:"ফর বিগার ফান — ডেমো ক্লিপ", cat:"কমেডি", year:2014, dur:"1:00", views:"১.৫ কোটি বার দেখা হয়েছে", age:"১০ বছর আগে", chan:"Demo Clips", subs:"৫ লাখ সাবস্ক্রাইবার", likes:"৫.২ লাখ", color:"#ef6c00", color2:"#ffb74d", src:SAMPLE+"ForBiggerFun.mp4", desc:"Google-এর Chromecast ডেমো ক্লিপ সিরিজের সবচেয়ে লম্বাটা।"},
+  {id:"joyrides", title:"For Bigger Joyrides", bn:"ফর বিগার জয়রাইডস — ডেমো ক্লিপ", cat:"কমেডি", year:2014, dur:"0:15", views:"৫৪ লাখ বার দেখা হয়েছে", age:"১০ বছর আগে", chan:"Demo Clips", subs:"৫ লাখ সাবস্ক্রাইবার", likes:"১.১ লাখ", color:"#6a1b9a", color2:"#ba68c8", src:SAMPLE+"ForBiggerJoyrides.mp4", desc:"Google-এর Chromecast ডেমো ক্লিপ সিরিজের একটি।"},
+  {id:"meltdowns", title:"For Bigger Meltdowns", bn:"ফর বিগার মেল্টডাউনস — ডেমো ক্লিপ", cat:"কমেডি", year:2014, dur:"0:15", views:"৬৩ লাখ বার দেখা হয়েছে", age:"১০ বছর আগে", chan:"Demo Clips", subs:"৫ লাখ সাবস্ক্রাইবার", likes:"১.৬ লাখ", color:"#ad1457", color2:"#f06292", src:SAMPLE+"ForBiggerMeltdowns.mp4", desc:"Google-এর Chromecast ডেমো ক্লিপ সিরিজের একটি।"}
+];
+var AUDIOS = {
+  bbb:["English","Hindi","Bengali"], sintel:["English","Hindi","Bengali","Tamil"],
+  tos:["English","Hindi","Bengali"], ed:["English","Bengali"],
+  subaru:["English","Hindi"], blazes:["English","Hindi","Bengali"],
+  escapes:["English","Bengali"], fun:["English","Hindi","Bengali","Telugu"],
+  joyrides:["English","Hindi"], meltdowns:["English","Hindi","Bengali"]
+};
+MOVIES.forEach(function(m){ m.audios = AUDIOS[m.id] || ["English"]; });
+var CATS = ["সব","অ্যানিমেশন","অ্যাকশন","সাই-ফাই","কমেডি","ক্লিপ"];
+var NAV = [
+  {label:"হোম", cat:"সব", icon:"M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"},
+  {label:"ট্রেন্ডিং", cat:"সব", icon:"M13.5.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67zM11.71 19c-1.78 0-3.22-1.4-3.22-3.14 0-1.62 1.05-2.76 2.81-3.12 1.77-.36 3.6-1.21 4.62-2.58.39 1.29.59 2.65.59 4.04 0 2.65-2.15 4.8-4.8 4.8z"},
+  {label:"সেভ করা", cat:"__saved", icon:"M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"},
+  {label:"অ্যানিমেশন", cat:"অ্যানিমেশন", icon:"M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"},
+  {label:"সাই-ফাই", cat:"সাই-ফাই", icon:"M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2z"},
+  {label:"কমেডি", cat:"কমেডি", icon:"M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z"}
+];
+
+var state = {cat:"সব", query:"", saved:{}, liked:{}, audio:{}, current:null,
+  catalog:MOVIES, source:"demo", triedAlt:false,
+  providers:{primary:{url:"",status:"unset"}, spring:{url:"",status:"unset"}}};
+var $ = function(id){return document.getElementById(id)};
+
+function esc(s){
+  return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+var PALETTE=[["#2e7d32","#81c784"],["#37474f","#90a4ae"],["#4a148c","#9575cd"],["#bf360c","#ff8a65"],["#1565c0","#64b5f6"],["#c62828","#ef9a9a"],["#00695c","#4db6ac"],["#ef6c00","#ffb74d"],["#6a1b9a","#ba68c8"],["#ad1457","#f06292"]];
+function colorsFor(seed){
+  var h=0,s=String(seed);
+  for(var i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))>>>0;
+  return PALETTE[h%PALETTE.length];
+}
+function fmtDur(sec){
+  sec=Number(sec)||0; if(!sec) return "—";
+  var h=Math.floor(sec/3600), m=Math.floor(sec%3600/60), s=sec%60;
+  return (h?h+":":"")+(h&&m<10?"0":"")+m+":"+(s<10?"0":"")+s;
+}
+function mapPrimary(item,i){
+  item=item||{};
+  var title=item.title||item.name||"Untitled", c=colorsFor(title+i);
+  var cover=item.cover||item.poster||item.image||{};
+  var poster=(typeof cover==="string")?cover:(cover.url||cover.src||"");
+  poster=poster||item.posterUrl||item.coverUrl||item.imageUrl||item.thumbnail||"";
+  var typeMap={1:"মুভি",2:"সিরিজ",5:"অ্যানিমে",6:"মিউজিক"};
+  var cat=item.genre||item.category||item.cat||typeMap[item.subjectType]||"মুভি";
+  if(Array.isArray(cat)) cat=cat[0]||"মুভি";
+  cat=String(cat).split(",")[0].trim()||"মুভি";
+  var year=item.year||item.releaseYear||(item.releaseDate?String(item.releaseDate).slice(0,4):"");
+  var dur=item.duration;
+  dur=dur?(isNaN(Number(dur))?String(dur):fmtDur(Number(dur))):fmtDur(item.durationSeconds);
+  var rating=item.imdbRatingValue||item.rating||item.score||"";
+  var rawAudio=item.audios||item.audioLanguages||item.dubs||item.languages;
+  var audios=[];
+  if(Array.isArray(rawAudio)) audios=rawAudio.map(function(a){
+    return (typeof a==="string")?a:(a.lanName||a.language||a.name||a.lan||"");
+  }).filter(Boolean);
+  else if(typeof rawAudio==="string"&&rawAudio) audios=[rawAudio];
+  if(!audios.length) audios=[item.language||"English"];
+  var trailer=item.trailer||{};
+  var views=item.views||item.viewCount||"";
+  return {id:"p1-"+i, remoteId:item.subjectId||item.subject_id||item.id||"",
+    detailPath:item.detailPath||"", se:item.subjectType===2?1:0, ep:item.subjectType===2?1:0,
+    title:title, bn:item.bn||title, cat:cat, year:year, dur:dur,
+    views:views?views+" বার দেখা হয়েছে":"প্রাইমারি ব্যাকএন্ড থেকে",
+    age:item.countryName||item.country||(year?year+" সালের":""),
+    chan:"প্রাইমারি API", subs:"moviebox-internal-api (Render)",
+    likes:rating?"★ "+rating:"—", color:c[0], color2:c[1], poster:poster,
+    src:item.stream||item.streamUrl||item.playUrl||item.videoUrl||item.url||item.src||"",
+    altSrc:item.trailerUrl||((typeof trailer==="string")?trailer:(trailer.url||"")),
+    audios:audios,
+    desc:item.description||item.intro||item.desc||"প্রাইমারি ব্যাকএন্ড (moviebox-internal-api) থেকে এসেছে।",
+    provider:"primary"};
+}
+function extractPrimaryItems(data){
+  var root=(data&&data.data!==undefined)?data.data:data;
+  var arr=[];
+  if(Array.isArray(root)) arr=root;
+  else if(root) arr=root.items||root.list||root.subjects||root.results||root.records||root.operatingList||[];
+  var out=[];
+  (function walk(list,section){
+    (list||[]).forEach(function(e){
+      if(!e||typeof e!=="object") return;
+      var nested=e.subjects||e.items||e.list||e.records;
+      var isSubject=!!(e.subjectId||e.subject_id||(e.title&&(e.cover||e.poster||e.posterUrl||e.detailPath)));
+      if(Array.isArray(nested)&&nested.length&&!isSubject) walk(nested,e.title||e.name||section);
+      else if(e.title||e.name){
+        if(section&&!e.genre&&!e.category) e=Object.assign({},e,{category:section});
+        out.push(e);
+      }
+    });
+  })(arr,"");
+  return out;
+}
+function findStreamUrl(data){
+  var root=(data&&data.data!==undefined)?data.data:data;
+  function pick(node,depth){
+    if(!node||depth>4) return "";
+    if(typeof node==="string")
+      return (/^https?:\/\//.test(node)&&/\.(mp4|m3u8|mkv|webm)(\?|$)/i.test(node))?node:"";
+    if(Array.isArray(node)){
+      for(var i=0;i<node.length;i++){ var u=pick(node[i],depth+1); if(u) return u; }
+      return "";
+    }
+    if(typeof node!=="object") return "";
+    var fields=["streamUrl","playUrl","videoUrl","resourceUrl","downloadUrl","url","link","src"];
+    for(var f=0;f<fields.length;f++){
+      var v=node[fields[f]];
+      if(typeof v==="string"&&/^https?:\/\//.test(v)) return v;
+    }
+    var nested=["resource","file","video","stream","downloads","resources","qualities","data"];
+    for(var n=0;n<nested.length;n++){ var w=pick(node[nested[n]],depth+1); if(w) return w; }
+    return "";
+  }
+  return pick(root,0);
+}
+function mapSpring(item){
+  var title=item.title||"Untitled", c=colorsFor(title+item.id);
+  return {id:"p2-"+item.id, remoteId:item.id, title:title, bn:title,
+    cat:item.movieType==="SERIES"?"সিরিজ":"মুভি", year:item.releaseYear||"", dur:"—",
+    views:item.viewCount?item.viewCount+" বার দেখা হয়েছে":"ব্যাকআপ ব্যাকএন্ড থেকে",
+    age:item.country||"", chan:"ব্যাকআপ API", subs:"Spring Boot movie-streaming-api",
+    likes:item.averageRating?"★ "+item.averageRating:"—", color:c[0], color2:c[1],
+    poster:item.posterUrl||item.bannerUrl||"", src:"", altSrc:item.trailerUrl||"",
+    audios:[item.language||"English"],
+    desc:item.description||"ব্যাকআপ ব্যাকএন্ড (Spring Boot movie-streaming-api) থেকে এসেছে।",
+    provider:"spring"};
+}
+function fetchJSON(url){
+  var ctrl=("AbortController" in window)?new AbortController():null;
+  var timer=ctrl?setTimeout(function(){ctrl.abort()},25000):null;
+  return fetch(url, ctrl?{signal:ctrl.signal}:undefined).then(function(r){
+    if(timer) clearTimeout(timer);
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    return r.json();
+  },function(e){ if(timer) clearTimeout(timer); throw e; });
+}
+
+function thumbStyle(m){
+  if(m.poster) return "background-image:linear-gradient(rgba(0,0,0,.15),rgba(0,0,0,.45)),url('"+esc(m.poster).replace(/'/g,"%27")+"')";
+  return "background:radial-gradient(circle at 82% 18%,"+m.color2+" 0,transparent 46%),linear-gradient(135deg,"+m.color+","+m.color2+")";
+}
+function filtered(){
+  return state.catalog.filter(function(m){
+    if(state.cat==="__saved" && !state.saved[m.id]) return false;
+    if(state.cat!=="সব" && state.cat!=="__saved" && m.cat!==state.cat) return false;
+    if(state.query && state.source==="demo"){
+      var q=state.query.toLowerCase();
+      return (m.title+" "+m.bn+" "+m.cat+" "+m.chan).toLowerCase().indexOf(q)>-1;
+    }
+    return true;
+  });
+}
+function renderChips(){
+  var cats=CATS;
+  if(state.source!=="demo"){
+    cats=["সব"];
+    state.catalog.forEach(function(m){ if(cats.indexOf(m.cat)<0) cats.push(m.cat); });
+  }
+  $("chips").innerHTML = cats.map(function(c){
+    return '<button class="chip'+(state.cat===c?" active":"")+'" data-cat="'+esc(c)+'" role="tab" aria-selected="'+(state.cat===c)+'">'+esc(c)+'</button>';
+  }).join("");
+}
+function renderNav(){
+  $("sidebar").innerHTML = NAV.map(function(n,i){
+    var active = (n.cat===state.cat) && (i===0 || n.cat!=="সব" || state.cat==="সব" && i===0);
+    return '<button class="nav-item'+(active?" active":"")+'" data-nav="'+n.cat+'"><svg viewBox="0 0 24 24"><path d="'+n.icon+'"/></svg>'+n.label+'</button>';
+  }).join("") + '<div class="side-note">পার্সোনাল টেস্ট প্রজেক্টের ডেমো। এখানে ওপেন মুভি আর ডেমো ক্লিপ চলছে — নিজের দুই ব্যাকএন্ড যোগ করলে একটা বন্ধ হলে আরেকটা অটোমেটিক চলবে।</div>';
+}
+function renderGrid(){
+  var list = filtered();
+  $("empty").hidden = list.length>0;
+  $("grid").innerHTML = list.map(function(m){
+    return '<button class="card" data-open="'+esc(m.id)+'" aria-label="'+esc(m.bn)+' দেখুন">'
+      +'<div class="thumb'+(m.poster?" poster":"")+'" style="'+thumbStyle(m)+'">'
+      +'<span class="ring" style="width:190px;height:190px;right:-50px;top:-70px"></span>'
+      +'<span class="ring" style="width:110px;height:110px;right:36px;top:-34px"></span>'
+      +'<span class="big">'+esc(m.title)+'</span>'
+      +'<span class="hover-play"><span><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></span>'
+      +'<span class="dur">'+esc(m.dur)+'</span></div>'
+      +'<div class="meta"><span class="chan" style="background:'+m.color+'">'+esc(m.chan.charAt(0))+'</span>'
+      +'<span><h3>'+esc(m.bn)+'</h3><p>'+esc(m.chan)+'<br>'+esc(m.views)+(m.age?' • '+esc(m.age):'')+'<br><span class="audio-badge">অডিও: '+esc(m.audios.join(', '))+'</span></p></span></div>'
+      +'</button>';
+  }).join("");
+}
+function render(){ renderChips(); renderNav(); renderGrid(); }
+
+function renderAudio(m){
+  var current = state.audio[m.id] || m.audios[0];
+  state.audio[m.id]=current;
+  $("audioOpts").innerHTML = m.audios.map(function(a){
+    return '<button class="audio-opt'+(a===current?" active":"")+'" data-audio="'+esc(a)+'" role="radio" aria-checked="'+(a===current)+'"><span class="tick">✓</span>'+esc(a)+'</button>';
+  }).join("");
+  $("audioStatus").textContent = m.audios.length>1
+    ? "এখন চলছে: "+current+" অডিও • মোট "+m.audios.length+"টি অডিও ট্র্যাক আছে, যেকোনোটা বেছে নিন।"
+    : "এখন চলছে: "+current+" অডিও।";
+}
+function switchAudio(lang){
+  var m=state.current; if(!m) return;
+  state.audio[m.id]=lang;
+  var p=$("player"), applied=false;
+  try{
+    if(p.audioTracks && p.audioTracks.length>1){
+      for(var i=0;i<p.audioTracks.length;i++){
+        var t=p.audioTracks[i];
+        var match=(t.language||"").toLowerCase().indexOf(lang.slice(0,2).toLowerCase())===0 || (t.label||"").toLowerCase().indexOf(lang.toLowerCase())>-1;
+        t.enabled=!!match; if(match) applied=true;
+      }
+    }
+  }catch(e){}
+  renderAudio(m);
+  $("audioStatus").textContent = applied
+    ? lang+" অডিও চালু হয়েছে।"
+    : lang+" অডিও বেছে নেওয়া হয়েছে। ডেমো ভিডিওতে একটাই আসল ট্র্যাক আছে — ব্যাকএন্ডের মাল্টি-অডিও স্ট্রিম যোগ হলে এই সিলেক্টর দিয়েই ট্র্যাক বদলাবে।";
+}
+function setProvider(key,status,label){
+  state.providers[key].status=status;
+  var dot=$(key==="primary"?"dotPrimary":"dotSpring");
+  var txt=$(key==="primary"?"statusPrimary":"statusSpring");
+  dot.className="dot"+(status==="on"?" on":status==="off"?" off":"");
+  txt.textContent=label;
+}
+function updateSourceBar(){
+  var labels={demo:"উৎস: ডেমো ক্যাটালগ",
+    primary:"উৎস: প্রাইমারি ব্যাকএন্ড (moviebox-internal-api)",
+    spring:"উৎস: ব্যাকআপ ব্যাকএন্ড (Spring Boot movie-streaming-api)"};
+  $("sourceText").textContent=labels[state.source];
+  $("sourceDot").className="dot on";
+}
+function providerUrls(){
+  return {primary:$("apiInput").value.trim().replace(/\/+$/,""),
+          spring:$("springInput").value.trim().replace(/\/+$/,"")};
+}
+function loadCatalog(query){
+  var urls=providerUrls();
+  state.providers.primary.url=urls.primary;
+  state.providers.spring.url=urls.spring;
+  var status=$("apiStatus");
+  if(!urls.primary && !urls.spring){
+    state.catalog=MOVIES; state.source="demo"; state.cat="সব";
+    setProvider("primary","unset","সেট করা নেই");
+    setProvider("spring","unset","সেট করা নেই");
+    status.textContent="আগে অন্তত একটা ব্যাকএন্ডের ঠিকানা লিখুন। ততক্ষণ ডেমো ক্যাটালগই চলছে।";
+    updateSourceBar(); render();
+    return Promise.resolve();
+  }
+  status.textContent="পরীক্ষা হচ্ছে… প্রথমে প্রাইমারি, সাড়া না পেলে ব্যাকআপ।";
+  var primaryFailed=false, primaryEmpty=false;
+  function trySpring(){
+    if(!urls.spring) return Promise.reject(new Error("no-spring"));
+    return fetchJSON(urls.spring+"/api/v1/movies").then(function(data){
+      var arr=Array.isArray(data)?data:(data.content||data.items||[]);
+      if(!arr.length) throw new Error("empty");
+      var mapped=arr.map(mapSpring);
+      if(query){
+        var q=query.toLowerCase();
+        mapped=mapped.filter(function(m){return m.title.toLowerCase().indexOf(q)>-1});
+      }
+      state.catalog=mapped; state.source="spring"; state.cat="সব";
+      setProvider("spring","on","চালু — এখন এখান থেকে চলছে");
+      status.textContent=primaryEmpty
+        ? "প্রাইমারি ব্যাকএন্ড খালি ফলাফল দিচ্ছে — ব্যাকআপ (Spring Boot) থেকে চলছে, "+mapped.length+"টি আইটেম।"
+        : primaryFailed
+        ? "প্রাইমারি সাড়া দিচ্ছে না — ব্যাকআপ (Spring Boot) থেকে চলছে, "+mapped.length+"টি আইটেম।"
+        : "ব্যাকআপ (Spring Boot) থেকে চলছে, "+mapped.length+"টি আইটেম।";
+      updateSourceBar(); render();
+    });
+  }
+  function tryPrimary(){
+    if(!urls.primary) return Promise.reject(new Error("no-primary"));
+    var path=query?"/search?q="+encodeURIComponent(query)+"&page=1":"/home?page=1";
+    return fetchJSON(urls.primary+path).then(function(data){
+      var items=extractPrimaryItems(data);
+      if(!items.length){ var err=new Error("empty"); err.emptyPrimary=true; throw err; }
+      state.catalog=items.map(mapPrimary); state.source="primary"; state.cat="সব";
+      setProvider("primary","on","চালু — এখন এখান থেকে চলছে");
+      if(urls.spring) setProvider("spring","standby","অপেক্ষায় — প্রাইমারি বন্ধ হলে চালু হবে");
+      status.textContent="প্রাইমারি ব্যাকএন্ড থেকে চলছে, "+items.length+"টি আইটেম। এটা বন্ধ হলে ব্যাকআপ অটোমেটিক চালু হবে।";
+      updateSourceBar(); render();
+    });
+  }
+  return tryPrimary().catch(function(err){
+    if(urls.primary){
+      primaryFailed=true;
+      if(err&&err.emptyPrimary){
+        primaryEmpty=true;
+        setProvider("primary","on","চালু আছে, কিন্তু খালি ফলাফল দিচ্ছে");
+      } else {
+        setProvider("primary","off","ব্রাউজার থেকে পৌঁছানো যাচ্ছে না");
+      }
+    }
+    return trySpring();
+  }).catch(function(){
+    if(urls.spring) setProvider("spring","off","বন্ধ / সাড়া দিচ্ছে না");
+    state.catalog=MOVIES; state.source="demo"; state.cat="সব";
+    status.textContent=primaryEmpty
+      ? (query
+        ? "প্রাইমারি ব্যাকএন্ড চালু আছে, কিন্তু এই খোঁজে কোনো ফলাফল দেয়নি — ডেমো ক্যাটালগ চলছে।"
+        : "প্রাইমারি ব্যাকএন্ড চালু আছে, কিন্তু এখন খালি তালিকা দিচ্ছে — ডেমো ক্যাটালগ চলছে।")
+      : "প্রাইমারি ব্যাকএন্ডে ব্রাউজার থেকে পৌঁছানো যাচ্ছে না — Render-এর Environment-এ CORS_ORIGINS-এ এই সাইটের ঠিকানা যোগ করা আছে কিনা দেখুন। ততক্ষণ ডেমো ক্যাটালগ চলছে।";
+    updateSourceBar(); render();
+  });
+}
+function showHome(){
+  state.current=null;
+  var p=$("player"); p.pause(); p.removeAttribute("src"); p.load();
+  $("watchView").classList.remove("open");
+  $("homeView").style.display="";
+  window.scrollTo({top:0});
+}
+function setDesc(m,extra){
+  $("watchDesc").innerHTML="<b>"+esc(m.views)+(m.year?" • "+esc(m.year):"")+" • "+esc(m.cat)+"</b><br>"+esc(m.desc)+(extra?"<br>"+esc(extra):"");
+}
+function openMovie(id){
+  var m = state.catalog.filter(function(x){return x.id===id})[0]
+       || MOVIES.filter(function(x){return x.id===id})[0];
+  if(!m) return;
+  state.current=m; state.triedAlt=false;
+  $("homeView").style.display="none";
+  $("watchView").classList.add("open");
+  var p=$("player");
+  p.poster=m.poster||"";
+  if(m.src||m.altSrc){ p.src=m.src||m.altSrc; } else { p.removeAttribute("src"); p.load(); }
+  $("watchTitle").textContent=m.bn;
+  $("watchChan").textContent=m.chan;
+  $("watchSubs").textContent=m.subs;
+  var av=$("watchChanAvatar"); av.textContent=m.chan.charAt(0); av.style.background=m.color;
+  $("likeCount").textContent=m.likes;
+  $("likeBtn").classList.toggle("on", !!state.liked[m.id]);
+  $("saveBtn").classList.toggle("on", !!state.saved[m.id]);
+  $("saveLabel").textContent = state.saved[m.id] ? "সেভ করা হয়েছে" : "সেভ করো";
+  renderAudio(m);
+  setDesc(m);
+  if(m.provider==="spring" && !m.src && state.providers.spring.url){
+    setDesc(m,"স্ট্রিম লিংক আনা হচ্ছে ব্যাকআপ API থেকে…");
+    fetchJSON(state.providers.spring.url+"/api/v1/movies/"+encodeURIComponent(m.remoteId)+"/episodes")
+      .then(function(eps){
+        var first=(Array.isArray(eps)?eps:[]).filter(function(e){return e.videoUrl})[0];
+        if(!first) throw new Error("no-episode");
+        m.src=first.videoUrl;
+        if(first.durationSeconds) m.dur=fmtDur(first.durationSeconds);
+        if(state.current===m){
+          setDesc(m);
+          p.src=m.src;
+          p.play().catch(function(){});
+        }
+      })
+      .catch(function(){
+        if(state.current===m && !m.altSrc)
+          setDesc(m,"এপিসোডের স্ট্রিম লিংক আনা যায়নি — ব্যাকআপ API বন্ধ থাকতে পারে, অথবা এই মুভির এপিসোড যোগ করা হয়নি।");
+      });
+  } else if(m.provider==="primary" && !m.src && m.remoteId && state.providers.primary.url){
+    setDesc(m,"স্ট্রিম লিংক আনা হচ্ছে প্রাইমারি API থেকে…");
+    fetchJSON(state.providers.primary.url+"/stream/"+encodeURIComponent(m.remoteId)
+      +"?season="+(m.se||0)+"&episode="+(m.ep||0))
+      .then(function(data){
+        var url=findStreamUrl(data);
+        if(!url) throw new Error("no-stream");
+        m.src=url;
+        if(state.current===m){
+          setDesc(m);
+          p.src=m.src;
+          p.play().catch(function(){});
+        }
+      })
+      .catch(function(){
+        if(state.current===m && !m.altSrc)
+          setDesc(m,"স্ট্রিম লিংক আনা যায়নি — প্রাইমারি API সাড়া দিচ্ছে না, অথবা এই আইটেমের স্ট্রিম এখন পাওয়া যাচ্ছে না।");
+      });
+  } else if(!m.src && !m.altSrc){
+    setDesc(m,"এই আইটেমের স্ট্রিম লিংক ব্যাকএন্ড দেয়নি।");
+  }
+  var next = state.catalog.filter(function(x){return x.id!==m.id});
+  $("upNext").innerHTML = next.map(function(n){
+    return '<button class="next-item" data-open="'+esc(n.id)+'">'
+      +'<span class="next-thumb'+(n.poster?" poster":"")+'" style="'+thumbStyle(n)+'"><span class="big">'+esc(n.title)+'</span><span class="dur">'+esc(n.dur)+'</span></span>'
+      +'<span><h3>'+esc(n.bn)+'</h3><p>'+esc(n.chan)+'<br>'+esc(n.views)+(n.age?' • '+esc(n.age):'')+'</p></span></button>';
+  }).join("");
+  window.scrollTo({top:0});
+  if(m.src||m.altSrc) p.play().catch(function(){});
+}
+
+document.addEventListener("click", function(e){
+  var audioBtn = e.target.closest("[data-audio]");
+  if(audioBtn){ switchAudio(audioBtn.getAttribute("data-audio")); return; }
+  var open = e.target.closest("[data-open]");
+  if(open){ openMovie(open.getAttribute("data-open")); return; }
+  var chip = e.target.closest("[data-cat]");
+  if(chip){ state.cat=chip.getAttribute("data-cat"); render(); return; }
+  var nav = e.target.closest("[data-nav]");
+  if(nav){ state.cat=nav.getAttribute("data-nav"); showHome(); render(); return; }
+});
+$("brandBtn").addEventListener("click", function(){
+  state.cat="সব"; state.query=""; $("searchInput").value="";
+  showHome();
+  var urls=providerUrls();
+  if(urls.primary||urls.spring) loadCatalog(""); else render();
+});
+$("backBtn").addEventListener("click", showHome);
+$("searchForm").addEventListener("submit", function(e){
+  e.preventDefault();
+  state.query=$("searchInput").value.trim();
+  state.cat="সব";
+  showHome();
+  var urls=providerUrls();
+  if(urls.primary||urls.spring) loadCatalog(state.query); else render();
+});
+var searchTimer=null;
+$("searchInput").addEventListener("input", function(){
+  state.query=this.value.trim();
+  if(state.query) state.cat="সব";
+  if(state.current) showHome();
+  var urls=providerUrls();
+  if(urls.primary||urls.spring){
+    clearTimeout(searchTimer);
+    searchTimer=setTimeout(function(){ loadCatalog(state.query); },700);
+  } else {
+    render();
+  }
+});
+$("likeBtn").addEventListener("click", function(){
+  if(!state.current) return;
+  var id=state.current.id;
+  state.liked[id]=!state.liked[id];
+  this.classList.toggle("on", !!state.liked[id]);
+});
+$("saveBtn").addEventListener("click", function(){
+  if(!state.current) return;
+  var id=state.current.id;
+  state.saved[id]=!state.saved[id];
+  this.classList.toggle("on", !!state.saved[id]);
+  $("saveLabel").textContent = state.saved[id] ? "সেভ করা হয়েছে" : "সেভ করো";
+});
+$("apiBtn").addEventListener("click", function(){ loadCatalog(state.query); });
+$("player").addEventListener("error", function(){
+  var m=state.current, p=$("player");
+  if(!m || !p.getAttribute("src")) return;
+  if(m.altSrc && !state.triedAlt && p.getAttribute("src")!==m.altSrc){
+    state.triedAlt=true;
+    setDesc(m,"প্রথম স্ট্রিমটা চলেনি — বিকল্প স্ট্রিম চালু করা হয়েছে।");
+    p.src=m.altSrc;
+    p.play().catch(function(){});
+  } else {
+    setDesc(m,"স্ট্রিমটা চলছে না — লিংক মেয়াদোত্তীর্ণ হতে পারে বা সার্ভার বন্ধ আছে। ফিরে গিয়ে আবার চেষ্টা করলে ফলব্যাক অন্য ব্যাকএন্ড ধরবে।");
+  }
+}, true);
+
+render();
+loadCatalog("");
+</script>
+</body>
+</html>
